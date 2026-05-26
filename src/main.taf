@@ -31,7 +31,7 @@ RUN
 set -eu
 
 FLOW_NAME="rnaseq-de-flow"
-FLOW_VERSION="0.1.0-r1"
+FLOW_VERSION="0.1.0-r2"
 
 counts_arg="::!(--counts)counts::"
 metadata_arg="::!(--metadata)metadata::"
@@ -492,96 +492,346 @@ cp "$pca_dir/pca_scores.tsv" "$plots_dir/pca_scores.tsv"
 cp "$pca_dir/pca_variance.tsv" "$plots_dir/pca_variance.tsv"
 
 plot_script="$scripts_dir/make_de_plots.R"
-{
-    printf '%s\n' 'suppressPackageStartupMessages({'
-    printf '%s\n' '  library(data.table)'
-    printf '%s\n' '  library(ggplot2)'
-    printf '%s\n' '  library(pheatmap)'
-    printf '%s\n' '})'
-    printf '%s\n' ''
-    printf '%s\n' 'args = commandArgs(trailingOnly = TRUE)'
-    printf '%s\n' 'if (length(args) != 9) {'
-    printf '%s\n' '  stop("usage: make_de_plots.R results.tsv vst_matrix.tsv metadata.tsv outdir sample_column group_column padj_cutoff lfc_cutoff top_heatmap", call. = FALSE)'
-    printf '%s\n' '}'
-    printf '%s\n' ''
-    printf '%s\n' 'results_path = args[[1]]'
-    printf '%s\n' 'vst_path = args[[2]]'
-    printf '%s\n' 'metadata_path = args[[3]]'
-    printf '%s\n' 'outdir = args[[4]]'
-    printf '%s\n' 'sample_column = args[[5]]'
-    printf '%s\n' 'group_column = args[[6]]'
-    printf '%s\n' 'padj_cutoff = as.numeric(args[[7]])'
-    printf '%s\n' 'lfc_cutoff = as.numeric(args[[8]])'
-    printf '%s\n' 'top_heatmap = as.integer(args[[9]])'
-    printf '%s\n' ''
-    printf '%s\n' 'dir.create(outdir, recursive = TRUE, showWarnings = FALSE)'
-    printf '%s\n' ''
-    printf '%s\n' 'res = fread(results_path, data.table = FALSE, check.names = FALSE)'
-    printf '%s\n' 'if (!all(c("gene_id", "log2FoldChange", "padj") %in% names(res))) {'
-    printf '%s\n' '  stop("results table must contain gene_id, log2FoldChange, and padj", call. = FALSE)'
-    printf '%s\n' '}'
-    printf '%s\n' 'res$padj_numeric = suppressWarnings(as.numeric(res$padj))'
-    printf '%s\n' 'res$lfc_numeric = suppressWarnings(as.numeric(res$log2FoldChange))'
-    printf '%s\n' 'res$significant = !is.na(res$padj_numeric) &'
-    printf '%s\n' '  !(res$padj_numeric > padj_cutoff) &'
-    printf '%s\n' '  !is.na(res$lfc_numeric) &'
-    printf '%s\n' '  abs(res$lfc_numeric) >= lfc_cutoff'
-    printf '%s\n' 'res$neg_log10_padj = -log10(pmax(res$padj_numeric, .Machine$double.xmin))'
-    printf '%s\n' 'res$neg_log10_padj[!is.finite(res$neg_log10_padj)] = NA_real_'
-    printf '%s\n' ''
-    printf '%s\n' 'volcano = ggplot(res, aes(x = lfc_numeric, y = neg_log10_padj)) +'
-    printf '%s\n' '  geom_point(aes(color = significant), size = 1.3, alpha = 0.75, na.rm = TRUE) +'
-    printf '%s\n' '  geom_vline(xintercept = c(-lfc_cutoff, lfc_cutoff), linetype = "dashed", linewidth = 0.25) +'
-    printf '%s\n' '  geom_hline(yintercept = -log10(padj_cutoff), linetype = "dashed", linewidth = 0.25) +'
-    printf '%s\n' '  labs(x = "log2 fold change", y = "-log10 adjusted p-value", color = "significant") +'
-    printf '%s\n' '  theme_bw(base_size = 12)'
-    printf '%s\n' 'ggsave(file.path(outdir, "volcano_plot.pdf"), volcano, width = 6, height = 4)'
-    printf '%s\n' ''
-    printf '%s\n' 'mat_df = fread(vst_path, data.table = FALSE, check.names = FALSE)'
-    printf '%s\n' 'gene_col = names(mat_df)[1]'
-    printf '%s\n' 'mat = as.matrix(mat_df[, setdiff(names(mat_df), gene_col), drop = FALSE])'
-    printf '%s\n' 'storage.mode(mat) = "numeric"'
-    printf '%s\n' 'rownames(mat) = mat_df[[gene_col]]'
-    printf '%s\n' 'vars = apply(mat, 1, var)'
-    printf '%s\n' 'vars[is.na(vars)] = 0'
-    printf '%s\n' 'keep = names(sort(vars, decreasing = TRUE))[seq_len(min(top_heatmap, length(vars)))]'
-    printf '%s\n' 'mat_top = mat[keep, , drop = FALSE]'
-    printf '%s\n' ''
-    printf '%s\n' 'metadata = fread(metadata_path, data.table = FALSE, check.names = FALSE)'
-    printf '%s\n' 'annotation_col = NULL'
-    printf '%s\n' 'if (sample_column %in% names(metadata) && group_column %in% names(metadata)) {'
-    printf '%s\n' '  rownames(metadata) = metadata[[sample_column]]'
-    printf '%s\n' '  annotation_col = metadata[colnames(mat_top), group_column, drop = FALSE]'
-    printf '%s\n' '}'
-    printf '%s\n' ''
-    printf '%s\n' 'pheatmap('
-    printf '%s\n' '  mat_top,'
-    printf '%s\n' '  scale = "row",'
-    printf '%s\n' '  annotation_col = annotation_col,'
-    printf '%s\n' '  show_rownames = FALSE,'
-    printf '%s\n' '  fontsize = 8,'
-    printf '%s\n' '  filename = file.path(outdir, "heatmap.pdf"),'
-    printf '%s\n' '  width = 7,'
-    printf '%s\n' '  height = 7'
-    printf '%s\n' ')'
-    printf '%s\n' ''
-    printf '%s\n' 'summary = data.frame('
-    printf '%s\n' '  metric = c("plotted_genes", "significant_for_volcano"),'
-    printf '%s\n' '  value = c(nrow(mat_top), sum(res$significant, na.rm = TRUE)),'
-    printf '%s\n' '  stringsAsFactors = FALSE'
-    printf '%s\n' ')'
-    printf '%s\n' 'fwrite(summary, file.path(outdir, "plot_summary.tsv"), sep = "\t", quote = FALSE)'
-} > "$plot_script"
+cat > "$plot_script" <<'RSCRIPT'
+suppressPackageStartupMessages({
+  library(data.table)
+  library(ggplot2)
+  library(pheatmap)
+})
+
+args <- commandArgs(trailingOnly = TRUE)
+if (length(args) != 12L) {
+  stop("usage: make_de_plots.R results.tsv vst_matrix.tsv normalized_counts.tsv metadata.tsv pca_scores.tsv pca_variance.tsv outdir sample_column group_column padj_cutoff lfc_cutoff top_heatmap", call. = FALSE)
+}
+
+results_path <- args[[1L]]
+vst_path <- args[[2L]]
+normalized_counts_path <- args[[3L]]
+metadata_path <- args[[4L]]
+pca_scores_path <- args[[5L]]
+pca_variance_path <- args[[6L]]
+outdir <- args[[7L]]
+sample_column <- args[[8L]]
+group_column <- args[[9L]]
+padj_cutoff <- as.numeric(args[[10L]])
+lfc_cutoff <- as.numeric(args[[11L]])
+top_heatmap <- as.integer(args[[12L]])
+if (is.na(top_heatmap) || top_heatmap < 1L) top_heatmap <- 50L
+
+dir.create(outdir, recursive = TRUE, showWarnings = FALSE)
+
+theme_de <- function() {
+  theme_bw(base_size = 10) +
+    theme(
+      plot.title = element_text(size = 11, face = "bold"),
+      axis.title = element_text(size = 10),
+      axis.text = element_text(size = 8),
+      legend.title = element_text(size = 9),
+      legend.text = element_text(size = 8),
+      strip.text = element_text(size = 8, face = "bold"),
+      plot.margin = margin(8, 10, 8, 8)
+    )
+}
+
+save_plot <- function(plot, stem, width = 6.5, height = 4.5) {
+  ggsave(file.path(outdir, paste0(stem, ".pdf")), plot, width = width, height = height, units = "in", limitsize = FALSE)
+  ggsave(file.path(outdir, paste0(stem, ".png")), plot, width = width, height = height, units = "in", dpi = 200, limitsize = FALSE)
+}
+
+as_num <- function(x) suppressWarnings(as.numeric(x))
+
+read_matrix <- function(path) {
+  mat_df <- fread(path, data.table = FALSE, check.names = FALSE)
+  gene_col <- names(mat_df)[1L]
+  mat <- as.matrix(mat_df[, setdiff(names(mat_df), gene_col), drop = FALSE])
+  storage.mode(mat) <- "numeric"
+  rownames(mat) <- mat_df[[gene_col]]
+  mat
+}
+
+metadata <- fread(metadata_path, data.table = FALSE, check.names = FALSE)
+if (!(sample_column %in% names(metadata))) {
+  stop("metadata is missing sample column", call. = FALSE)
+}
+if (!(group_column %in% names(metadata))) {
+  stop("metadata is missing group column", call. = FALSE)
+}
+metadata[[group_column]] <- factor(metadata[[group_column]], levels = unique(metadata[[group_column]]))
+sample_order <- metadata[[sample_column]]
+group_levels <- levels(droplevels(metadata[[group_column]]))
+palette_base <- c("#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9", "#F0E442", "#000000")
+group_colors <- setNames(rep(palette_base, length.out = length(group_levels)), group_levels)
+status_colors <- c("Down" = "#0072B2", "Not significant" = "#B8B8B8", "Up" = "#D55E00")
+
+res <- fread(results_path, data.table = FALSE, check.names = FALSE)
+if (!all(c("gene_id", "log2FoldChange", "padj") %in% names(res))) {
+  stop("results table must contain gene_id, log2FoldChange, and padj", call. = FALSE)
+}
+res$padj_numeric <- as_num(res$padj)
+res$lfc_numeric <- as_num(res$log2FoldChange)
+if ("baseMean" %in% names(res)) {
+  res$base_mean_numeric <- as_num(res$baseMean)
+} else {
+  res$base_mean_numeric <- NA_real_
+}
+res$de_status <- "Not significant"
+res$de_status[!is.na(res$padj_numeric) & !(res$padj_numeric > padj_cutoff) &
+  !is.na(res$lfc_numeric) & res$lfc_numeric >= lfc_cutoff] <- "Up"
+res$de_status[!is.na(res$padj_numeric) & !(res$padj_numeric > padj_cutoff) &
+  !is.na(res$lfc_numeric) & res$lfc_numeric <= -lfc_cutoff] <- "Down"
+res$de_status <- factor(res$de_status, levels = c("Down", "Not significant", "Up"))
+res$neg_log10_padj <- -log10(pmax(res$padj_numeric, .Machine$double.xmin))
+res$neg_log10_padj[!is.finite(res$neg_log10_padj)] <- NA_real_
+
+threshold_label <- sprintf("padj <= %s; |log2FC| >= %s", format(padj_cutoff, trim = TRUE), format(lfc_cutoff, trim = TRUE))
+
+pca_scores <- fread(pca_scores_path, data.table = FALSE, check.names = FALSE)
+pca_var <- fread(pca_variance_path, data.table = FALSE, check.names = FALSE)
+pc1_percent <- as_num(pca_var$percent_variance[pca_var$PC == "PC1"])[1L]
+pc2_percent <- as_num(pca_var$percent_variance[pca_var$PC == "PC2"])[1L]
+pca_group <- if (group_column %in% names(pca_scores)) pca_scores[[group_column]] else metadata[[group_column]][match(pca_scores$sample, metadata[[sample_column]])]
+pca_scores[[group_column]] <- factor(pca_group, levels = group_levels)
+pca_plot <- ggplot(pca_scores, aes(x = PC1, y = PC2, color = .data[[group_column]])) +
+  geom_point(size = 2.6, alpha = 0.95) +
+  scale_color_manual(values = group_colors, drop = FALSE) +
+  labs(
+    x = sprintf("PC1 (%.1f%%)", pc1_percent),
+    y = sprintf("PC2 (%.1f%%)", pc2_percent),
+    color = group_column,
+    title = "PCA of VST expression"
+  ) +
+  theme_de()
+save_plot(pca_plot, "pca_plot", width = 6.5, height = 4.8)
+
+ma_plot <- ggplot(res, aes(x = log10(base_mean_numeric + 1), y = lfc_numeric, color = de_status)) +
+  geom_point(size = 0.9, alpha = 0.6, na.rm = TRUE) +
+  geom_hline(yintercept = 0, linetype = "dashed", linewidth = 0.25) +
+  scale_color_manual(values = status_colors, drop = FALSE) +
+  labs(
+    x = "log10(baseMean + 1)",
+    y = "log2 fold change",
+    color = "DE status",
+    title = "MA plot",
+    subtitle = threshold_label
+  ) +
+  theme_de()
+if (lfc_cutoff > 0) {
+  ma_plot <- ma_plot + geom_hline(yintercept = c(-lfc_cutoff, lfc_cutoff), linetype = "dotted", linewidth = 0.25)
+}
+save_plot(ma_plot, "ma_plot", width = 6.8, height = 4.8)
+
+volcano_plot <- ggplot(res, aes(x = lfc_numeric, y = neg_log10_padj, color = de_status)) +
+  geom_point(size = 1.0, alpha = 0.65, na.rm = TRUE) +
+  scale_color_manual(values = status_colors, drop = FALSE) +
+  labs(
+    x = "log2 fold change",
+    y = "-log10 adjusted p-value",
+    color = "DE status",
+    title = "Volcano plot",
+    subtitle = threshold_label
+  ) +
+  theme_de()
+if (lfc_cutoff > 0) {
+  volcano_plot <- volcano_plot + geom_vline(xintercept = c(-lfc_cutoff, lfc_cutoff), linetype = "dashed", linewidth = 0.25)
+} else {
+  volcano_plot <- volcano_plot + geom_vline(xintercept = 0, linetype = "dashed", linewidth = 0.25)
+}
+if (padj_cutoff > 0 && !(padj_cutoff > 1)) {
+  volcano_plot <- volcano_plot + geom_hline(yintercept = -log10(padj_cutoff), linetype = "dashed", linewidth = 0.25)
+}
+save_plot(volcano_plot, "volcano_plot", width = 6.8, height = 4.8)
+
+status_counts <- as.data.frame(table(res$de_status), stringsAsFactors = FALSE)
+names(status_counts) <- c("de_status", "count")
+status_counts$de_status <- factor(status_counts$de_status, levels = c("Down", "Not significant", "Up"))
+deg_counts <- ggplot(status_counts, aes(x = de_status, y = count, fill = de_status)) +
+  geom_col(width = 0.65) +
+  geom_text(aes(label = count), vjust = -0.35, size = 3) +
+  scale_fill_manual(values = status_colors, drop = FALSE) +
+  labs(x = NULL, y = "Genes", fill = "DE status", title = "Differential gene counts", subtitle = threshold_label) +
+  theme_de() +
+  theme(legend.position = "none")
+save_plot(deg_counts, "deg_counts_barplot", width = 5.5, height = 4.2)
+
+vst_mat <- read_matrix(vst_path)
+vst_mat <- vst_mat[, intersect(sample_order, colnames(vst_mat)), drop = FALSE]
+vars <- apply(vst_mat, 1, var)
+vars[is.na(vars)] <- 0
+keep <- names(sort(vars, decreasing = TRUE))[seq_len(min(top_heatmap, length(vars)))]
+mat_top <- vst_mat[keep, , drop = FALSE]
+
+annotation_col <- metadata[match(colnames(mat_top), metadata[[sample_column]]), group_column, drop = FALSE]
+rownames(annotation_col) <- colnames(mat_top)
+annotation_colors <- setNames(list(group_colors), group_column)
+
+pheatmap(
+  mat_top,
+  scale = "row",
+  annotation_col = annotation_col,
+  annotation_colors = annotation_colors,
+  show_rownames = FALSE,
+  fontsize = 8,
+  fontsize_col = 7,
+  border_color = NA,
+  color = colorRampPalette(c("#2166AC", "#F7F7F7", "#B2182B"))(101),
+  filename = file.path(outdir, "heatmap.pdf"),
+  width = max(7.0, 2.5 + 0.22 * ncol(mat_top)),
+  height = max(6.5, min(12.0, 2.5 + 0.13 * nrow(mat_top)))
+)
+pheatmap(
+  mat_top,
+  scale = "row",
+  annotation_col = annotation_col,
+  annotation_colors = annotation_colors,
+  show_rownames = FALSE,
+  fontsize = 8,
+  fontsize_col = 7,
+  border_color = NA,
+  color = colorRampPalette(c("#2166AC", "#F7F7F7", "#B2182B"))(101),
+  filename = file.path(outdir, "heatmap.png"),
+  width = max(7.0, 2.5 + 0.22 * ncol(mat_top)),
+  height = max(6.5, min(12.0, 2.5 + 0.13 * nrow(mat_top)))
+)
+
+sample_cor <- cor(vst_mat, use = "pairwise.complete.obs", method = "pearson")
+pheatmap(
+  sample_cor,
+  annotation_col = annotation_col,
+  annotation_row = annotation_col,
+  annotation_colors = annotation_colors,
+  fontsize = 8,
+  fontsize_col = 7,
+  fontsize_row = 7,
+  border_color = NA,
+  color = colorRampPalette(c("#2166AC", "#F7F7F7", "#B2182B"))(101),
+  breaks = seq(min(0.5, floor(min(sample_cor, na.rm = TRUE) * 20) / 20), 1, length.out = 102),
+  filename = file.path(outdir, "sample_correlation_heatmap.pdf"),
+  width = max(7.2, 2.8 + 0.22 * ncol(sample_cor)),
+  height = max(7.0, 2.8 + 0.22 * nrow(sample_cor))
+)
+pheatmap(
+  sample_cor,
+  annotation_col = annotation_col,
+  annotation_row = annotation_col,
+  annotation_colors = annotation_colors,
+  fontsize = 8,
+  fontsize_col = 7,
+  fontsize_row = 7,
+  border_color = NA,
+  color = colorRampPalette(c("#2166AC", "#F7F7F7", "#B2182B"))(101),
+  breaks = seq(min(0.5, floor(min(sample_cor, na.rm = TRUE) * 20) / 20), 1, length.out = 102),
+  filename = file.path(outdir, "sample_correlation_heatmap.png"),
+  width = max(7.2, 2.8 + 0.22 * ncol(sample_cor)),
+  height = max(7.0, 2.8 + 0.22 * nrow(sample_cor))
+)
+
+dist_dt <- as.data.table(vst_mat, keep.rownames = "gene_id")
+dist_long <- melt(dist_dt, id.vars = "gene_id", variable.name = "sample", value.name = "vst")
+dist_long <- merge(dist_long, metadata[, c(sample_column, group_column), drop = FALSE], by.x = "sample", by.y = sample_column, all.x = TRUE)
+dist_long$sample <- factor(dist_long$sample, levels = sample_order)
+dist_long[[group_column]] <- factor(dist_long[[group_column]], levels = group_levels)
+distribution_plot <- ggplot(dist_long, aes(x = sample, y = vst, fill = .data[[group_column]])) +
+  geom_boxplot(outlier.size = 0.25, linewidth = 0.25) +
+  scale_fill_manual(values = group_colors, drop = FALSE) +
+  labs(x = NULL, y = "VST expression", fill = group_column, title = "VST expression distribution") +
+  theme_de() +
+  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1))
+save_plot(distribution_plot, "expression_distribution", width = max(7.0, 2.8 + 0.22 * length(sample_order)), height = 4.8)
+
+norm_mat <- read_matrix(normalized_counts_path)
+norm_mat <- norm_mat[, intersect(sample_order, colnames(norm_mat)), drop = FALSE]
+norm_dt <- as.data.table(log10(norm_mat + 1), keep.rownames = "gene_id")
+norm_long <- melt(norm_dt, id.vars = "gene_id", variable.name = "sample", value.name = "log_norm_count")
+norm_long <- merge(norm_long, metadata[, c(sample_column, group_column), drop = FALSE], by.x = "sample", by.y = sample_column, all.x = TRUE)
+norm_long$sample <- factor(norm_long$sample, levels = sample_order)
+norm_long[[group_column]] <- factor(norm_long[[group_column]], levels = group_levels)
+norm_distribution_plot <- ggplot(norm_long, aes(x = sample, y = log_norm_count, fill = .data[[group_column]])) +
+  geom_boxplot(outlier.size = 0.25, linewidth = 0.25) +
+  scale_fill_manual(values = group_colors, drop = FALSE) +
+  labs(x = NULL, y = "log10(normalized count + 1)", fill = group_column, title = "Normalized count distribution") +
+  theme_de() +
+  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1))
+save_plot(norm_distribution_plot, "normalized_count_distribution", width = max(7.0, 2.8 + 0.22 * length(sample_order)), height = 4.8)
+
+res_order <- res[order(res$padj_numeric, -abs(res$lfc_numeric)), , drop = FALSE]
+res_order <- res_order[!is.na(res_order$gene_id), , drop = FALSE]
+top_genes <- head(res_order$gene_id, min(12L, nrow(res_order)))
+top_expr <- dist_long[dist_long$gene_id %in% top_genes, , drop = FALSE]
+top_expr$gene_id <- factor(top_expr$gene_id, levels = top_genes)
+top_expr_plot <- ggplot(top_expr, aes(x = .data[[group_column]], y = vst, color = .data[[group_column]])) +
+  geom_boxplot(outlier.shape = NA, linewidth = 0.25, alpha = 0.35) +
+  geom_jitter(width = 0.16, height = 0, size = 0.8, alpha = 0.75) +
+  scale_color_manual(values = group_colors, drop = FALSE) +
+  facet_wrap(~ gene_id, scales = "free_y", ncol = 4) +
+  labs(x = NULL, y = "VST expression", color = group_column, title = "Top DE genes expression") +
+  theme_de() +
+  theme(axis.text.x = element_text(angle = 35, hjust = 1))
+save_plot(top_expr_plot, "top_genes_expression", width = 9.5, height = max(5.5, 1.6 * ceiling(length(top_genes) / 4)))
+
+summary <- data.frame(
+  metric = c(
+    "plot_renderer",
+    "plotted_heatmap_genes",
+    "significant_for_volcano",
+    "up_for_volcano",
+    "down_for_volcano",
+    "not_significant_for_volcano",
+    "pca_samples",
+    "sample_correlation_samples",
+    "top_expression_genes",
+    "distribution_samples",
+    "plot_style"
+  ),
+  value = c(
+    "rnaseq-de-flow",
+    nrow(mat_top),
+    sum(res$de_status != "Not significant", na.rm = TRUE),
+    sum(res$de_status == "Up", na.rm = TRUE),
+    sum(res$de_status == "Down", na.rm = TRUE),
+    sum(res$de_status == "Not significant", na.rm = TRUE),
+    nrow(pca_scores),
+    ncol(sample_cor),
+    length(top_genes),
+    length(sample_order),
+    "r2-unified"
+  ),
+  stringsAsFactors = FALSE
+)
+fwrite(summary, file.path(outdir, "plot_summary.tsv"), sep = "\t", quote = FALSE)
+RSCRIPT
 
 step_name="04_plots"
 step_log="$logs_steps_dir/${step_name}.log"
-cmd="taf-bioconductor-rnaseq-v3.23-r1 Rscript $(sq "$plot_script") $(sq "$de_dir/results_shrunken.tsv") $(sq "$de_dir/vst_matrix.tsv") $(sq "$local_metadata") $(sq "$plots_dir") $(sq "$sample_column") $(sq "$contrast_factor") $(sq "$padj_cutoff") $(sq "$lfc_cutoff") $(sq "$top_heatmap")"
+cmd="taf-bioconductor-rnaseq-v3.23-r1 Rscript $(sq "$plot_script") $(sq "$de_dir/results_shrunken.tsv") $(sq "$de_dir/vst_matrix.tsv") $(sq "$de_dir/normalized_counts.tsv") $(sq "$local_metadata") $(sq "$plots_dir/pca_scores.tsv") $(sq "$plots_dir/pca_variance.tsv") $(sq "$plots_dir") $(sq "$sample_column") $(sq "$contrast_factor") $(sq "$padj_cutoff") $(sq "$lfc_cutoff") $(sq "$top_heatmap")"
 record_command "$step_name" "$cmd"
 log "START $step_name"
 if {
     printf '# step: %s\n' "$step_name"
     printf '# command: %s\n' "$cmd"
-    [[taf: taf-bioconductor-rnaseq-v3.23-r1 Rscript '"$plot_script"' '"$de_dir/results_shrunken.tsv"' '"$de_dir/vst_matrix.tsv"' '"$local_metadata"' '"$plots_dir"' '"$sample_column"' '"$contrast_factor"' '"$padj_cutoff"' '"$lfc_cutoff"' '"$top_heatmap"' ]] </dev/null
+    [[taf: taf-bioconductor-rnaseq-v3.23-r1 Rscript '"$plot_script"' '"$de_dir/results_shrunken.tsv"' '"$de_dir/vst_matrix.tsv"' '"$de_dir/normalized_counts.tsv"' '"$local_metadata"' '"$plots_dir/pca_scores.tsv"' '"$plots_dir/pca_variance.tsv"' '"$plots_dir"' '"$sample_column"' '"$contrast_factor"' '"$padj_cutoff"' '"$lfc_cutoff"' '"$top_heatmap"' ]] </dev/null
+    for plot_file in \
+        "$plots_dir/pca_plot.pdf" \
+        "$plots_dir/pca_plot.png" \
+        "$plots_dir/ma_plot.pdf" \
+        "$plots_dir/ma_plot.png" \
+        "$plots_dir/volcano_plot.pdf" \
+        "$plots_dir/volcano_plot.png" \
+        "$plots_dir/deg_counts_barplot.pdf" \
+        "$plots_dir/deg_counts_barplot.png" \
+        "$plots_dir/heatmap.pdf" \
+        "$plots_dir/heatmap.png" \
+        "$plots_dir/sample_correlation_heatmap.pdf" \
+        "$plots_dir/sample_correlation_heatmap.png" \
+        "$plots_dir/expression_distribution.pdf" \
+        "$plots_dir/expression_distribution.png" \
+        "$plots_dir/normalized_count_distribution.pdf" \
+        "$plots_dir/normalized_count_distribution.png" \
+        "$plots_dir/top_genes_expression.pdf" \
+        "$plots_dir/top_genes_expression.png" \
+        "$plots_dir/plot_summary.tsv"
+    do
+        test -s "$plot_file" || { printf 'ERROR: missing plot output: %s\n' "$plot_file" >&2; exit 2; }
+    done
 } > "$step_log" 2>&1; then
     log "DONE  $step_name"
 else
@@ -685,7 +935,7 @@ cp "$de_summary_file" "$flow_summary_file"
     else
         printf 'A second DESeq2 helper run was used to write results_shrunken.tsv with %s shrinkage.\n' "$lfc_shrink"
     fi
-    printf 'The output directory contains differential expression tables, normalized and VST matrices, PCA/MA/volcano/heatmap plots, downstream gene lists, step logs, command provenance, tool versions, and a machine-readable manifest.\n'
+    printf 'The output directory contains differential expression tables, normalized and VST matrices, unified PCA/MA/volcano/heatmap plots, sample correlation and expression distribution QC plots, DE count and top-gene expression plots, downstream gene lists, step logs, command provenance, tool versions, and a machine-readable manifest.\n'
 } > "$methods_file"
 
 finished_at=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
@@ -719,6 +969,15 @@ finished_at=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
     printf '    "results_shrunken": %s,\n' "$(json_string "$de_dir/results_shrunken.tsv")"
     printf '    "normalized_counts": %s,\n' "$(json_string "$de_dir/normalized_counts.tsv")"
     printf '    "vst_matrix": %s,\n' "$(json_string "$de_dir/vst_matrix.tsv")"
+    printf '    "pca_plot": %s,\n' "$(json_string "$plots_dir/pca_plot.pdf")"
+    printf '    "ma_plot": %s,\n' "$(json_string "$plots_dir/ma_plot.pdf")"
+    printf '    "volcano_plot": %s,\n' "$(json_string "$plots_dir/volcano_plot.pdf")"
+    printf '    "deg_counts_barplot": %s,\n' "$(json_string "$plots_dir/deg_counts_barplot.pdf")"
+    printf '    "heatmap": %s,\n' "$(json_string "$plots_dir/heatmap.pdf")"
+    printf '    "sample_correlation_heatmap": %s,\n' "$(json_string "$plots_dir/sample_correlation_heatmap.pdf")"
+    printf '    "expression_distribution": %s,\n' "$(json_string "$plots_dir/expression_distribution.pdf")"
+    printf '    "normalized_count_distribution": %s,\n' "$(json_string "$plots_dir/normalized_count_distribution.pdf")"
+    printf '    "top_genes_expression": %s,\n' "$(json_string "$plots_dir/top_genes_expression.pdf")"
     printf '    "significant_genes": %s,\n' "$(json_string "$gene_lists_dir/significant_genes.tsv")"
     printf '    "ranked_genes": %s,\n' "$(json_string "$gene_lists_dir/ranked_genes.tsv")"
     printf '    "de_summary": %s\n' "$(json_string "$de_summary_file")"

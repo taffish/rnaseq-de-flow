@@ -3,35 +3,38 @@
 `taf-rnaseq-de-flow` runs a compact, reproducible DESeq2 differential expression
 analysis from a gene count matrix and sample metadata. It validates sample
 matching and contrast settings, writes DESeq2 result tables, normalized and VST
-matrices, PCA/MA/volcano/heatmap plots, downstream gene lists, logs, commands,
-versions, methods, and a manifest under one explicit output directory.
+matrices, unified PCA/MA/volcano/heatmap plots, additional sample-level QC
+plots, downstream gene lists, logs, commands, versions, methods, and a manifest
+under one explicit output directory.
 
 Package identity:
 
 - name: `rnaseq-de-flow`
 - command: `taf-rnaseq-de-flow`
 - kind: `flow`
-- version: `0.1.0-r1`
+- version: `0.1.0-r2`
 - license: Apache-2.0
 
 ## RNA-seq Flow Position
 
 This app is a reusable subflow in the TAFFISH bulk RNA-seq flow family. It can
 be run directly from any compatible gene count matrix and metadata table, and
-it is also designed to be called by the future `rnaseq-standard-flow` umbrella.
+it is also designed to be called by the `rnaseq-standard-flow` umbrella.
 The umbrella should reuse this flow's DE result and gene-list contract rather
 than duplicate its statistical-analysis logic.
 
 ## Scope
 
-r1 supports:
+r2 supports:
 
 - gene count matrix input from `rnaseq-expression-flow`, `rnaseq-count-flow`, or
   another compatible source
 - sample metadata with an explicit sample column
 - DESeq2 design formula and `factor:numerator:denominator` contrast
 - DESeq2 normalized counts and VST matrix
-- PCA, MA, volcano, and heatmap plots
+- unified PCA, MA, volcano, and top-variable-gene heatmap plots
+- differential gene count, sample correlation heatmap, expression distribution,
+  normalized count distribution, and top-gene expression plots
 - up/down/significant gene lists and ranked genes for enrichment
 - fixed output tree under `<outdir>/`
 - input snapshots under `<outdir>/00_inputs/`
@@ -39,7 +42,7 @@ r1 supports:
   `flow_summary.tsv`, `de_summary.tsv`, `contrasts.tsv`, and
   `run.manifest.json`
 
-r1 deliberately focuses on the count-matrix path. It does not rerun Salmon,
+r2 deliberately focuses on the count-matrix path. It does not rerun Salmon,
 Kallisto, STAR, HISAT2, featureCounts, or tximport. It does not infer the
 experimental design, choose contrasts for the user, download annotation, or
 pretend to replace project-specific statistical review.
@@ -125,7 +128,8 @@ Common controls:
   Default: `1`.
 - `--min-samples N`: minimum samples meeting `--min-count`. Default: `2`.
 - `--top-var N`: top variable genes for PCA helper. Default: `500`.
-- `--top-heatmap N`: top variable genes for heatmap. Default: `50`.
+- `--top-heatmap N`: top variable genes for the expression heatmap. Default:
+  `50`. The top-gene expression plot shows up to 12 strongest DE genes.
 - `--force`: replace the standard rnaseq-de-flow output files inside an
   existing output directory.
 
@@ -191,11 +195,25 @@ All flow-created outputs are written under `<outdir>/`:
       vst_matrix.tsv
     plots/
       pca_plot.pdf
+      pca_plot.png
       pca_scores.tsv
       pca_variance.tsv
       ma_plot.pdf
+      ma_plot.png
       volcano_plot.pdf
+      volcano_plot.png
+      deg_counts_barplot.pdf
+      deg_counts_barplot.png
       heatmap.pdf
+      heatmap.png
+      sample_correlation_heatmap.pdf
+      sample_correlation_heatmap.png
+      expression_distribution.pdf
+      expression_distribution.png
+      normalized_count_distribution.pdf
+      normalized_count_distribution.png
+      top_genes_expression.pdf
+      top_genes_expression.png
       plot_summary.tsv
     gene_lists/
       up_genes.tsv
@@ -222,6 +240,10 @@ Downstream RNA-seq flows should consume:
 - `03_results/de/normalized_counts.tsv`
 - `03_results/de/vst_matrix.tsv`
 
+The plots are report/QC outputs. They are suitable for quick review and
+standard-flow reports, while manuscript figures should usually be regenerated
+from the same tables with project-specific labels, panels, and typography.
+
 ## Data Flow
 
 1. Validate input files, count/metadata sample matching, contrast levels, and
@@ -231,7 +253,7 @@ Downstream RNA-seq flows should consume:
 4. Optionally run a second DESeq2 helper pass for `results_shrunken.tsv` when
    `--lfc-shrink` is not `none`.
 5. Run `rnaseq-pca` on the VST matrix.
-6. Generate volcano and heatmap plots with the Bioconductor runtime.
+6. Generate unified DE and sample QC plots with the Bioconductor runtime.
 7. Derive significant, up, down, and ranked gene lists.
 8. Write summary tables, commands, versions, methods, logs, and manifest.
 

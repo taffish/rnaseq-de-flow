@@ -1,15 +1,15 @@
-rnaseq-de-flow 0.1.0-r1
+rnaseq-de-flow 0.1.0-r2
 
 Purpose:
   Run a compact DESeq2 differential expression analysis from a gene count
   matrix and sample metadata. The flow writes DE result tables, normalized and
-  VST matrices, PCA/MA/volcano/heatmap plots, downstream gene lists, logs,
-  commands, versions, methods, and a manifest under one explicit output
-  directory.
+  VST matrices, unified PCA/MA/volcano/heatmap plots, sample-level QC plots,
+  downstream gene lists, logs, commands, versions, methods, and a manifest
+  under one explicit output directory.
 
 Flow family role:
   This is a TAFFISH RNA-seq subflow. It can be run directly from compatible
-  count matrices, and its DE tables and gene lists are intended for future
+  count matrices, and its DE tables and gene lists are intended for
   rnaseq-standard-flow orchestration.
 
 Usage:
@@ -77,7 +77,8 @@ Common options:
       Top variable genes for PCA helper. Default: 500.
 
   --top-heatmap N
-      Top variable genes for heatmap. Default: 50.
+      Top variable genes for the expression heatmap. Default: 50. The top-gene
+      expression plot shows up to 12 strongest DE genes.
 
   --force
       Replace the standard rnaseq-de-flow output files inside an existing
@@ -107,9 +108,24 @@ Output tree:
   <outdir>/03_results/de/normalized_counts.tsv
   <outdir>/03_results/de/vst_matrix.tsv
   <outdir>/03_results/plots/pca_plot.pdf
+  <outdir>/03_results/plots/pca_plot.png
   <outdir>/03_results/plots/ma_plot.pdf
+  <outdir>/03_results/plots/ma_plot.png
   <outdir>/03_results/plots/volcano_plot.pdf
+  <outdir>/03_results/plots/volcano_plot.png
+  <outdir>/03_results/plots/deg_counts_barplot.pdf
+  <outdir>/03_results/plots/deg_counts_barplot.png
   <outdir>/03_results/plots/heatmap.pdf
+  <outdir>/03_results/plots/heatmap.png
+  <outdir>/03_results/plots/sample_correlation_heatmap.pdf
+  <outdir>/03_results/plots/sample_correlation_heatmap.png
+  <outdir>/03_results/plots/expression_distribution.pdf
+  <outdir>/03_results/plots/expression_distribution.png
+  <outdir>/03_results/plots/normalized_count_distribution.pdf
+  <outdir>/03_results/plots/normalized_count_distribution.png
+  <outdir>/03_results/plots/top_genes_expression.pdf
+  <outdir>/03_results/plots/top_genes_expression.png
+  <outdir>/03_results/plots/plot_summary.tsv
   <outdir>/03_results/gene_lists/up_genes.tsv
   <outdir>/03_results/gene_lists/down_genes.tsv
   <outdir>/03_results/gene_lists/significant_genes.tsv
@@ -126,11 +142,13 @@ Dependencies:
   taf-bioconductor-rnaseq 3.23-r1
 
 Boundaries:
-  r1 focuses on the count-matrix path. It does not rerun Salmon, Kallisto,
+  r2 focuses on the count-matrix path. It does not rerun Salmon, Kallisto,
   STAR, HISAT2, featureCounts, or tximport. It does not infer experimental
   design or download annotation/gene sets. The flow validates and runs a
   reproducible DESeq2 route, but users remain responsible for design,
-  covariates, replicate quality, and interpretation.
+  covariates, replicate quality, and interpretation. The plots are standardized
+  QC/report plots; manuscript figures should usually be regenerated from the
+  output tables with project-specific styling.
 
 Wrapper options:
   -h, --help       Show this help.

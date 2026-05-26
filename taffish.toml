@@ -2,7 +2,7 @@
 name = "rnaseq-de-flow"
 kind = "flow"
 version = "0.1.0"
-release = 1
+release = 2
 license = "Apache-2.0"
 main = "src/main.taf"
 
@@ -20,7 +20,7 @@ command_mode = false
 domain = "bio"
 categories = ["rna-seq", "differential-expression", "workflow", "transcriptomics", "statistics"]
 keywords = ["rnaseq-de-flow", "rna-seq", "deseq2", "differential-expression", "gene-counts", "volcano", "pca", "heatmap", "transcriptomics"]
-description = "TAFFISH RNA-seq differential expression flow for count matrix validation, DESeq2 analysis, normalized matrices, plots, gene lists, and provenance."
+description = "TAFFISH RNA-seq differential expression flow for count matrix validation, DESeq2 analysis, normalized matrices, unified QC plots, gene lists, and provenance."
 
 [upstream]
 name = "rnaseq-de-flow"

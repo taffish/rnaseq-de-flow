@@ -49,7 +49,7 @@ taf check
 echo "[SMOKE] taf build"
 taf build
 
-flow_cmd="$project_dir/target/taf-rnaseq-de-flow-v0.1.0-r1"
+flow_cmd="$project_dir/target/taf-rnaseq-de-flow-v0.1.0-r2"
 if [ ! -x "$flow_cmd" ]; then
     echo "smoke: built flow command is missing or not executable: $flow_cmd" >&2
     exit 1
@@ -95,11 +95,26 @@ test -s "$out/03_results/de/results_shrunken.tsv"
 test -s "$out/03_results/de/normalized_counts.tsv"
 test -s "$out/03_results/de/vst_matrix.tsv"
 test -s "$out/03_results/plots/pca_plot.pdf"
+test -s "$out/03_results/plots/pca_plot.png"
 test -s "$out/03_results/plots/ma_plot.pdf"
+test -s "$out/03_results/plots/ma_plot.png"
 test -s "$out/03_results/plots/volcano_plot.pdf"
+test -s "$out/03_results/plots/volcano_plot.png"
+test -s "$out/03_results/plots/deg_counts_barplot.pdf"
+test -s "$out/03_results/plots/deg_counts_barplot.png"
 test -s "$out/03_results/plots/heatmap.pdf"
+test -s "$out/03_results/plots/heatmap.png"
+test -s "$out/03_results/plots/sample_correlation_heatmap.pdf"
+test -s "$out/03_results/plots/sample_correlation_heatmap.png"
+test -s "$out/03_results/plots/expression_distribution.pdf"
+test -s "$out/03_results/plots/expression_distribution.png"
+test -s "$out/03_results/plots/normalized_count_distribution.pdf"
+test -s "$out/03_results/plots/normalized_count_distribution.png"
+test -s "$out/03_results/plots/top_genes_expression.pdf"
+test -s "$out/03_results/plots/top_genes_expression.png"
 test -s "$out/03_results/plots/pca_scores.tsv"
 test -s "$out/03_results/plots/pca_variance.tsv"
+test -s "$out/03_results/plots/plot_summary.tsv"
 test -s "$out/03_results/gene_lists/up_genes.tsv"
 test -s "$out/03_results/gene_lists/down_genes.tsv"
 test -s "$out/03_results/gene_lists/significant_genes.tsv"
@@ -120,6 +135,9 @@ grep -F 'condition:treated:control' "$out/04_reports/contrasts.tsv" >/dev/null
 grep -F 'taf-bioconductor-rnaseq-v3.23-r1' "$out/04_reports/commands.sh" >/dev/null
 grep -F 'taf-bioconductor-rnaseq	3.23-r1' "$out/04_reports/versions.tsv" >/dev/null
 grep -F 'tested_genes' "$out/04_reports/de_summary.tsv" >/dev/null
+grep -F 'plot_renderer	rnaseq-de-flow' "$out/03_results/plots/plot_summary.tsv" >/dev/null
+grep -F 'plot_style	r2-unified' "$out/03_results/plots/plot_summary.tsv" >/dev/null
+grep -F 'plotted_heatmap_genes	10' "$out/03_results/plots/plot_summary.tsv" >/dev/null
 grep -F '"flow": "rnaseq-de-flow"' "$out/run.manifest.json" >/dev/null
 if command -v python3 >/dev/null 2>&1; then
     python3 -m json.tool "$out/run.manifest.json" >/dev/null
