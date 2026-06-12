@@ -25,13 +25,17 @@ ARGS
   500
 <(--top-heatmap)top-heatmap>
   50
+<(@:)deseq2-step>
+<(@:)deseq2-shrink-step>
+<(@:)pca-step>
+<(@:)de-plot-step>
 
 RUN
 <taffish>
 set -eu
 
 FLOW_NAME="rnaseq-de-flow"
-FLOW_VERSION="0.1.0-r2"
+FLOW_VERSION="0.2.0-r1"
 
 counts_arg="::!(--counts)counts::"
 metadata_arg="::!(--metadata)metadata::"
@@ -413,7 +417,7 @@ if [ -n "$coef" ]; then
     coef_args=" --coef $(sq "$coef")"
 fi
 
-deseq2_base_cmd="taf-bioconductor-rnaseq-v3.23-r1 rnaseq-deseq2 --counts $(sq "$local_counts") --metadata $(sq "$local_metadata") --design $(sq "$design_compact") --contrast $(sq "$contrast") --outdir $(sq "$deseq2_dir") --sample-column $(sq "$sample_column") --gene-column $(sq "$gene_column") --fit-type $(sq "$fit_type") --min-count $(sq "$min_count") --min-samples $(sq "$min_samples") --lfc-shrink none --force$coef_args"
+deseq2_base_cmd="taf-bioconductor-rnaseq-v3.23-r1 rnaseq-deseq2 ::(@:)deseq2-step:: --counts $(sq "$local_counts") --metadata $(sq "$local_metadata") --design $(sq "$design_compact") --contrast $(sq "$contrast") --outdir $(sq "$deseq2_dir") --sample-column $(sq "$sample_column") --gene-column $(sq "$gene_column") --fit-type $(sq "$fit_type") --min-count $(sq "$min_count") --min-samples $(sq "$min_samples") --lfc-shrink none --force$coef_args"
 step_name="02_deseq2"
 step_log="$logs_steps_dir/${step_name}.log"
 record_command "$step_name" "$deseq2_base_cmd"
@@ -422,9 +426,9 @@ if {
     printf '# step: %s\n' "$step_name"
     printf '# command: %s\n' "$deseq2_base_cmd"
     if [ -n "$coef" ]; then
-        [[taf: taf-bioconductor-rnaseq-v3.23-r1 rnaseq-deseq2 --counts '"$local_counts"' --metadata '"$local_metadata"' --design '"$design_compact"' --contrast '"$contrast"' --outdir '"$deseq2_dir"' --sample-column '"$sample_column"' --gene-column '"$gene_column"' --fit-type '"$fit_type"' --min-count '"$min_count"' --min-samples '"$min_samples"' --lfc-shrink none --force --coef '"$coef"' ]] </dev/null
+        [[taf: taf-bioconductor-rnaseq-v3.23-r1 rnaseq-deseq2 ::(@:)deseq2-step:: --counts '"$local_counts"' --metadata '"$local_metadata"' --design '"$design_compact"' --contrast '"$contrast"' --outdir '"$deseq2_dir"' --sample-column '"$sample_column"' --gene-column '"$gene_column"' --fit-type '"$fit_type"' --min-count '"$min_count"' --min-samples '"$min_samples"' --lfc-shrink none --force --coef '"$coef"' ]] </dev/null
     else
-        [[taf: taf-bioconductor-rnaseq-v3.23-r1 rnaseq-deseq2 --counts '"$local_counts"' --metadata '"$local_metadata"' --design '"$design_compact"' --contrast '"$contrast"' --outdir '"$deseq2_dir"' --sample-column '"$sample_column"' --gene-column '"$gene_column"' --fit-type '"$fit_type"' --min-count '"$min_count"' --min-samples '"$min_samples"' --lfc-shrink none --force ]] </dev/null
+        [[taf: taf-bioconductor-rnaseq-v3.23-r1 rnaseq-deseq2 ::(@:)deseq2-step:: --counts '"$local_counts"' --metadata '"$local_metadata"' --design '"$design_compact"' --contrast '"$contrast"' --outdir '"$deseq2_dir"' --sample-column '"$sample_column"' --gene-column '"$gene_column"' --fit-type '"$fit_type"' --min-count '"$min_count"' --min-samples '"$min_samples"' --lfc-shrink none --force ]] </dev/null
     fi
 } > "$step_log" 2>&1; then
     log "DONE  $step_name"
@@ -436,7 +440,7 @@ fi
 
 if [ "$lfc_shrink" != "none" ]; then
     mkdir -p "$deseq2_shrink_dir"
-    shrink_cmd="taf-bioconductor-rnaseq-v3.23-r1 rnaseq-deseq2 --counts $(sq "$local_counts") --metadata $(sq "$local_metadata") --design $(sq "$design_compact") --contrast $(sq "$contrast") --outdir $(sq "$deseq2_shrink_dir") --sample-column $(sq "$sample_column") --gene-column $(sq "$gene_column") --fit-type $(sq "$fit_type") --min-count $(sq "$min_count") --min-samples $(sq "$min_samples") --lfc-shrink $(sq "$lfc_shrink") --force$coef_args"
+    shrink_cmd="taf-bioconductor-rnaseq-v3.23-r1 rnaseq-deseq2 ::(@:)deseq2-shrink-step:: --counts $(sq "$local_counts") --metadata $(sq "$local_metadata") --design $(sq "$design_compact") --contrast $(sq "$contrast") --outdir $(sq "$deseq2_shrink_dir") --sample-column $(sq "$sample_column") --gene-column $(sq "$gene_column") --fit-type $(sq "$fit_type") --min-count $(sq "$min_count") --min-samples $(sq "$min_samples") --lfc-shrink $(sq "$lfc_shrink") --force$coef_args"
     step_name="02_deseq2_shrink"
     step_log="$logs_steps_dir/${step_name}.log"
     record_command "$step_name" "$shrink_cmd"
@@ -445,9 +449,9 @@ if [ "$lfc_shrink" != "none" ]; then
         printf '# step: %s\n' "$step_name"
         printf '# command: %s\n' "$shrink_cmd"
         if [ -n "$coef" ]; then
-            [[taf: taf-bioconductor-rnaseq-v3.23-r1 rnaseq-deseq2 --counts '"$local_counts"' --metadata '"$local_metadata"' --design '"$design_compact"' --contrast '"$contrast"' --outdir '"$deseq2_shrink_dir"' --sample-column '"$sample_column"' --gene-column '"$gene_column"' --fit-type '"$fit_type"' --min-count '"$min_count"' --min-samples '"$min_samples"' --lfc-shrink '"$lfc_shrink"' --force --coef '"$coef"' ]] </dev/null
+            [[taf: taf-bioconductor-rnaseq-v3.23-r1 rnaseq-deseq2 ::(@:)deseq2-shrink-step:: --counts '"$local_counts"' --metadata '"$local_metadata"' --design '"$design_compact"' --contrast '"$contrast"' --outdir '"$deseq2_shrink_dir"' --sample-column '"$sample_column"' --gene-column '"$gene_column"' --fit-type '"$fit_type"' --min-count '"$min_count"' --min-samples '"$min_samples"' --lfc-shrink '"$lfc_shrink"' --force --coef '"$coef"' ]] </dev/null
         else
-            [[taf: taf-bioconductor-rnaseq-v3.23-r1 rnaseq-deseq2 --counts '"$local_counts"' --metadata '"$local_metadata"' --design '"$design_compact"' --contrast '"$contrast"' --outdir '"$deseq2_shrink_dir"' --sample-column '"$sample_column"' --gene-column '"$gene_column"' --fit-type '"$fit_type"' --min-count '"$min_count"' --min-samples '"$min_samples"' --lfc-shrink '"$lfc_shrink"' --force ]] </dev/null
+            [[taf: taf-bioconductor-rnaseq-v3.23-r1 rnaseq-deseq2 ::(@:)deseq2-shrink-step:: --counts '"$local_counts"' --metadata '"$local_metadata"' --design '"$design_compact"' --contrast '"$contrast"' --outdir '"$deseq2_shrink_dir"' --sample-column '"$sample_column"' --gene-column '"$gene_column"' --fit-type '"$fit_type"' --min-count '"$min_count"' --min-samples '"$min_samples"' --lfc-shrink '"$lfc_shrink"' --force ]] </dev/null
         fi
     } > "$step_log" 2>&1; then
         log "DONE  $step_name"
@@ -473,13 +477,13 @@ cp "$deseq2_dir/run.manifest.json" "$intermediate_dir/deseq2.run.manifest.json"
 
 step_name="03_pca"
 step_log="$logs_steps_dir/${step_name}.log"
-cmd="taf-bioconductor-rnaseq-v3.23-r1 rnaseq-pca --matrix $(sq "$de_dir/vst_matrix.tsv") --metadata $(sq "$local_metadata") --outdir $(sq "$pca_dir") --gene-column $(sq "$gene_column") --sample-column $(sq "$sample_column") --group-column $(sq "$contrast_factor") --top-var $(sq "$top_var") --force"
+cmd="taf-bioconductor-rnaseq-v3.23-r1 rnaseq-pca ::(@:)pca-step:: --matrix $(sq "$de_dir/vst_matrix.tsv") --metadata $(sq "$local_metadata") --outdir $(sq "$pca_dir") --gene-column $(sq "$gene_column") --sample-column $(sq "$sample_column") --group-column $(sq "$contrast_factor") --top-var $(sq "$top_var") --force"
 record_command "$step_name" "$cmd"
 log "START $step_name"
 if {
     printf '# step: %s\n' "$step_name"
     printf '# command: %s\n' "$cmd"
-    [[taf: taf-bioconductor-rnaseq-v3.23-r1 rnaseq-pca --matrix '"$de_dir/vst_matrix.tsv"' --metadata '"$local_metadata"' --outdir '"$pca_dir"' --gene-column '"$gene_column"' --sample-column '"$sample_column"' --group-column '"$contrast_factor"' --top-var '"$top_var"' --force ]] </dev/null
+    [[taf: taf-bioconductor-rnaseq-v3.23-r1 rnaseq-pca ::(@:)pca-step:: --matrix '"$de_dir/vst_matrix.tsv"' --metadata '"$local_metadata"' --outdir '"$pca_dir"' --gene-column '"$gene_column"' --sample-column '"$sample_column"' --group-column '"$contrast_factor"' --top-var '"$top_var"' --force ]] </dev/null
 } > "$step_log" 2>&1; then
     log "DONE  $step_name"
 else
@@ -802,13 +806,13 @@ RSCRIPT
 
 step_name="04_plots"
 step_log="$logs_steps_dir/${step_name}.log"
-cmd="taf-bioconductor-rnaseq-v3.23-r1 Rscript $(sq "$plot_script") $(sq "$de_dir/results_shrunken.tsv") $(sq "$de_dir/vst_matrix.tsv") $(sq "$de_dir/normalized_counts.tsv") $(sq "$local_metadata") $(sq "$plots_dir/pca_scores.tsv") $(sq "$plots_dir/pca_variance.tsv") $(sq "$plots_dir") $(sq "$sample_column") $(sq "$contrast_factor") $(sq "$padj_cutoff") $(sq "$lfc_cutoff") $(sq "$top_heatmap")"
+cmd="taf-bioconductor-rnaseq-v3.23-r1 Rscript ::(@:)de-plot-step:: $(sq "$plot_script") $(sq "$de_dir/results_shrunken.tsv") $(sq "$de_dir/vst_matrix.tsv") $(sq "$de_dir/normalized_counts.tsv") $(sq "$local_metadata") $(sq "$plots_dir/pca_scores.tsv") $(sq "$plots_dir/pca_variance.tsv") $(sq "$plots_dir") $(sq "$sample_column") $(sq "$contrast_factor") $(sq "$padj_cutoff") $(sq "$lfc_cutoff") $(sq "$top_heatmap")"
 record_command "$step_name" "$cmd"
 log "START $step_name"
 if {
     printf '# step: %s\n' "$step_name"
     printf '# command: %s\n' "$cmd"
-    [[taf: taf-bioconductor-rnaseq-v3.23-r1 Rscript '"$plot_script"' '"$de_dir/results_shrunken.tsv"' '"$de_dir/vst_matrix.tsv"' '"$de_dir/normalized_counts.tsv"' '"$local_metadata"' '"$plots_dir/pca_scores.tsv"' '"$plots_dir/pca_variance.tsv"' '"$plots_dir"' '"$sample_column"' '"$contrast_factor"' '"$padj_cutoff"' '"$lfc_cutoff"' '"$top_heatmap"' ]] </dev/null
+    [[taf: taf-bioconductor-rnaseq-v3.23-r1 Rscript ::(@:)de-plot-step:: '"$plot_script"' '"$de_dir/results_shrunken.tsv"' '"$de_dir/vst_matrix.tsv"' '"$de_dir/normalized_counts.tsv"' '"$local_metadata"' '"$plots_dir/pca_scores.tsv"' '"$plots_dir/pca_variance.tsv"' '"$plots_dir"' '"$sample_column"' '"$contrast_factor"' '"$padj_cutoff"' '"$lfc_cutoff"' '"$top_heatmap"' ]] </dev/null
     for plot_file in \
         "$plots_dir/pca_plot.pdf" \
         "$plots_dir/pca_plot.png" \

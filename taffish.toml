@@ -1,8 +1,8 @@
 [package]
 name = "rnaseq-de-flow"
 kind = "flow"
-version = "0.1.0"
-release = 2
+version = "0.2.0"
+release = 1
 license = "Apache-2.0"
 main = "src/main.taf"
 
@@ -26,7 +26,7 @@ description = "TAFFISH RNA-seq differential expression flow for count matrix val
 name = "rnaseq-de-flow"
 type = "taffish-flow"
 homepage = "https://github.com/taffish/rnaseq-de-flow"
-version = "0.1.0"
+version = "0.2.0"
 license = "Apache-2.0"
 description = "TAFFISH-maintained RNA-seq differential expression flow composed from the version-pinned bioconductor-rnaseq TAFFISH tool app."
 

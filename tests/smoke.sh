@@ -49,7 +49,7 @@ taf check
 echo "[SMOKE] taf build"
 taf build
 
-flow_cmd="$project_dir/target/taf-rnaseq-de-flow-v0.1.0-r2"
+flow_cmd="$project_dir/target/taf-rnaseq-de-flow-v0.2.0-r1"
 if [ ! -x "$flow_cmd" ]; then
     echo "smoke: built flow command is missing or not executable: $flow_cmd" >&2
     exit 1
@@ -75,7 +75,8 @@ echo "[SMOKE] rnaseq-de-flow tiny fixture"
         --padj-cutoff 0.2 \
         --lfc-cutoff 0.5 \
         --top-var 20 \
-        --top-heatmap 10
+        --top-heatmap 10 \
+        @de-plot-step: --vanilla @:
 )
 cd "$project_dir"
 
@@ -133,6 +134,7 @@ grep -F 'gene01' "$out/03_results/de/results.tsv" >/dev/null
 grep -F 'gene01' "$out/03_results/gene_lists/ranked_genes.tsv" >/dev/null
 grep -F 'condition:treated:control' "$out/04_reports/contrasts.tsv" >/dev/null
 grep -F 'taf-bioconductor-rnaseq-v3.23-r1' "$out/04_reports/commands.sh" >/dev/null
+grep -F 'Rscript --vanilla' "$out/04_reports/commands.sh" >/dev/null
 grep -F 'taf-bioconductor-rnaseq	3.23-r1' "$out/04_reports/versions.tsv" >/dev/null
 grep -F 'tested_genes' "$out/04_reports/de_summary.tsv" >/dev/null
 grep -F 'plot_renderer	rnaseq-de-flow' "$out/03_results/plots/plot_summary.tsv" >/dev/null

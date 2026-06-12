@@ -1,4 +1,4 @@
-rnaseq-de-flow 0.1.0-r2
+rnaseq-de-flow 0.2.0-r1
 
 Purpose:
   Run a compact DESeq2 differential expression analysis from a gene count
@@ -6,11 +6,6 @@ Purpose:
   VST matrices, unified PCA/MA/volcano/heatmap plots, sample-level QC plots,
   downstream gene lists, logs, commands, versions, methods, and a manifest
   under one explicit output directory.
-
-Flow family role:
-  This is a TAFFISH RNA-seq subflow. It can be run directly from compatible
-  count matrices, and its DE tables and gene lists are intended for
-  rnaseq-standard-flow orchestration.
 
 Usage:
   taf-rnaseq-de-flow \
@@ -84,6 +79,50 @@ Common options:
       Replace the standard rnaseq-de-flow output files inside an existing
       output directory.
 
+Key outputs:
+  <outdir>/03_results/de/results.tsv
+      DESeq2 differential expression table.
+
+  <outdir>/03_results/de/results_shrunken.tsv
+      LFC-shrunken DE table when available.
+
+  <outdir>/03_results/de/normalized_counts.tsv
+      Normalized count matrix.
+
+  <outdir>/03_results/de/vst_matrix.tsv
+      Variance-stabilized matrix for QC/report plots.
+
+  <outdir>/03_results/gene_lists/significant_genes.tsv
+      Significant gene list for ORA.
+
+  <outdir>/03_results/gene_lists/ranked_genes.tsv
+      Ranked gene list for GSEA.
+
+  <outdir>/03_results/plots/
+      PCA, MA, volcano, heatmap, sample correlation, distribution, DEG count,
+      and top-gene expression plots in PDF/PNG.
+
+  <outdir>/04_reports/
+      de_summary.tsv, contrasts.tsv, commands.sh, versions.tsv, methods.txt,
+      flow_summary.tsv, and provenance.
+
+Upstream/downstream:
+  Upstream:
+    rnaseq-expression-flow or rnaseq-count-flow provides count matrices.
+
+  Downstream:
+    rnaseq-enrichment-flow consumes significant_genes.tsv and ranked_genes.tsv.
+    rnaseq-report-flow can collect the DE output directory.
+
+Advanced step passthrough:
+  Optional expert slots for native tool parameters. They default to empty
+  and are not needed for normal use.
+
+  @deseq2-step: ... @: rnaseq-deseq2 R wrapper.
+  @deseq2-shrink-step: ... @: rnaseq-deseq2-shrink R wrapper.
+  @pca-step: ... @: rnaseq-pca R wrapper.
+  @de-plot-step: ... @: Rscript invocation for DE plots.
+
 Input examples:
   Count matrix:
     gene_id<TAB>control_1<TAB>control_2<TAB>treated_1<TAB>treated_2
@@ -96,51 +135,6 @@ Input examples:
     treated_1<TAB>treated
     treated_2<TAB>treated
 
-Output tree:
-  <outdir>/00_inputs/counts.tsv
-  <outdir>/00_inputs/metadata.tsv
-  <outdir>/01_logs/flow.log
-  <outdir>/01_logs/steps/
-  <outdir>/02_intermediate/deseq2/
-  <outdir>/02_intermediate/pca/
-  <outdir>/03_results/de/results.tsv
-  <outdir>/03_results/de/results_shrunken.tsv
-  <outdir>/03_results/de/normalized_counts.tsv
-  <outdir>/03_results/de/vst_matrix.tsv
-  <outdir>/03_results/plots/pca_plot.pdf
-  <outdir>/03_results/plots/pca_plot.png
-  <outdir>/03_results/plots/ma_plot.pdf
-  <outdir>/03_results/plots/ma_plot.png
-  <outdir>/03_results/plots/volcano_plot.pdf
-  <outdir>/03_results/plots/volcano_plot.png
-  <outdir>/03_results/plots/deg_counts_barplot.pdf
-  <outdir>/03_results/plots/deg_counts_barplot.png
-  <outdir>/03_results/plots/heatmap.pdf
-  <outdir>/03_results/plots/heatmap.png
-  <outdir>/03_results/plots/sample_correlation_heatmap.pdf
-  <outdir>/03_results/plots/sample_correlation_heatmap.png
-  <outdir>/03_results/plots/expression_distribution.pdf
-  <outdir>/03_results/plots/expression_distribution.png
-  <outdir>/03_results/plots/normalized_count_distribution.pdf
-  <outdir>/03_results/plots/normalized_count_distribution.png
-  <outdir>/03_results/plots/top_genes_expression.pdf
-  <outdir>/03_results/plots/top_genes_expression.png
-  <outdir>/03_results/plots/plot_summary.tsv
-  <outdir>/03_results/gene_lists/up_genes.tsv
-  <outdir>/03_results/gene_lists/down_genes.tsv
-  <outdir>/03_results/gene_lists/significant_genes.tsv
-  <outdir>/03_results/gene_lists/ranked_genes.tsv
-  <outdir>/04_reports/de_summary.tsv
-  <outdir>/04_reports/contrasts.tsv
-  <outdir>/04_reports/commands.sh
-  <outdir>/04_reports/versions.tsv
-  <outdir>/04_reports/methods.txt
-  <outdir>/04_reports/flow_summary.tsv
-  <outdir>/run.manifest.json
-
-Dependencies:
-  taf-bioconductor-rnaseq 3.23-r1
-
 Boundaries:
   r2 focuses on the count-matrix path. It does not rerun Salmon, Kallisto,
   STAR, HISAT2, featureCounts, or tximport. It does not infer experimental
@@ -149,6 +143,9 @@ Boundaries:
   covariates, replicate quality, and interpretation. The plots are standardized
   QC/report plots; manuscript figures should usually be regenerated from the
   output tables with project-specific styling.
+
+Detailed documentation:
+  https://github.com/taffish/rnaseq-de-flow
 
 Wrapper options:
   -h, --help       Show this help.

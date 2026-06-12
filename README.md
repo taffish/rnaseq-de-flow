@@ -12,10 +12,11 @@ Package identity:
 - name: `rnaseq-de-flow`
 - command: `taf-rnaseq-de-flow`
 - kind: `flow`
-- version: `0.1.0-r2`
+- version: `0.2.0-r1`
 - license: Apache-2.0
+- repository: https://github.com/taffish/rnaseq-de-flow
 
-## RNA-seq Flow Position
+## Flow Position
 
 This app is a reusable subflow in the TAFFISH bulk RNA-seq flow family. It can
 be run directly from any compatible gene count matrix and metadata table, and
@@ -59,6 +60,39 @@ The script also uses ordinary shell utilities (`sh`, `awk`, `sed`, `sort`,
 `date`, `mkdir`, `cp`, `rm`, `grep`, and related POSIX tools) for validation,
 bookkeeping, and provenance. It does not call host-installed R, Rscript, DESeq2,
 or plotting packages.
+
+## Input Formats
+
+Count matrix:
+
+```text
+gene_id	control_1	control_2	control_3	treated_1	treated_2	treated_3
+GENE1	10	12	11	40	42	38
+GENE2	80	75	78	20	18	22
+```
+
+Metadata:
+
+```text
+sample	condition
+control_1	control
+control_2	control
+control_3	control
+treated_1	treated
+treated_2	treated
+treated_3	treated
+```
+
+Rules:
+
+- Metadata sample IDs must exactly match count matrix sample columns.
+- The contrast factor must exist in metadata.
+- The numerator and denominator levels must both exist and have at least two
+  samples.
+- Count values must be numeric and non-negative. Estimated count matrices from
+  tximport are accepted; the DESeq2 helper rounds values before constructing
+  the DESeq2 dataset.
+
 
 ## Usage
 
@@ -133,39 +167,29 @@ Common controls:
 - `--force`: replace the standard rnaseq-de-flow output files inside an
   existing output directory.
 
-## Input Tables
+## Advanced Per-Step Passthrough
 
-Count matrix:
+Most users should rely on the stable parameters above. `0.2.0-r1` also exposes
+optional `@step:` slots for native tool parameters that are not modeled by the
+flow. They default to empty and only affect the named call site when explicitly
+supplied:
 
-```text
-gene_id	control_1	control_2	control_3	treated_1	treated_2	treated_3
-GENE1	10	12	11	40	42	38
-GENE2	80	75	78	20	18	22
+```sh
+taf-rnaseq-de-flow ... @de-plot-step: --vanilla @:
 ```
 
-Metadata:
+The general syntax is documented in the
+[TAFFISH Flow Developer Guide (English)](https://github.com/taffish/taffish-docs/blob/main/en/taf-flow-developer-guide.en.md)
+and [TAFFISH Flow 开发者指南（中文）](https://github.com/taffish/taffish-docs/blob/main/zh/taf-flow-developer-guide.cn.md).
 
-```text
-sample	condition
-control_1	control
-control_2	control
-control_3	control
-treated_1	treated
-treated_2	treated
-treated_3	treated
-```
+| Slot | Native call site |
+| --- | --- |
+| `@deseq2-step: ... @:` | `rnaseq-deseq2` R wrapper |
+| `@deseq2-shrink-step: ... @:` | `rnaseq-deseq2-shrink` R wrapper |
+| `@pca-step: ... @:` | `rnaseq-pca` R wrapper |
+| `@de-plot-step: ... @:` | `Rscript` invocation for DE plots |
 
-Rules:
-
-- Metadata sample IDs must exactly match count matrix sample columns.
-- The contrast factor must exist in metadata.
-- The numerator and denominator levels must both exist and have at least two
-  samples.
-- Count values must be numeric and non-negative. Estimated count matrices from
-  tximport are accepted; the DESeq2 helper rounds values before constructing
-  the DESeq2 dataset.
-
-## Outputs
+## Output Layout
 
 All flow-created outputs are written under `<outdir>/`:
 
@@ -244,7 +268,7 @@ The plots are report/QC outputs. They are suitable for quick review and
 standard-flow reports, while manuscript figures should usually be regenerated
 from the same tables with project-specific labels, panels, and typography.
 
-## Data Flow
+## Data Flow and Contracts
 
 1. Validate input files, count/metadata sample matching, contrast levels, and
    output directory.
@@ -310,3 +334,10 @@ tree can be prepared with
 `repos/apps/bio/flows/rna-seq/test-data/yeast/rnaseq-yeast-get-data`; downstream
 formal tests read it via `TAFFISH_RNASEQ_TESTDATA` or the default local
 `test-data/yeast/data/03_results` path.
+
+## License and Citation
+
+TAFFISH app packaging: Apache-2.0.
+
+Upstream tools keep their own license and citation requirements. See the
+dependency app records and upstream projects for details.
